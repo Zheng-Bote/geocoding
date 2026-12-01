@@ -18,9 +18,9 @@
 #include "regeocode/http_client.hpp"
 #include "regeocode/re_geocode_core.hpp"
 
+#include <iomanip>
 #include <iostream>
 #include <memory>
-#include <print>
 #include <string>
 #include <vector>
 
@@ -35,8 +35,8 @@ int main(int argc, char **argv) {
   using namespace regeocode;
 
   if (argc < 2) {
-    std::println("Usage: {} <country_code>", argv[0]);
-    std::println("Example: {} cn", argv[0]);
+    std::cout << "Usage: " << argv[0] << " <country_code>\n";
+    std::cout << "Example: " << argv[0] << " cn\n";
     return 1;
   }
 
@@ -69,14 +69,15 @@ int main(int argc, char **argv) {
     auto result = geocoder.reverse_geocode(dummy_coords, "country_info");
 
     // 6. Print result
-    std::println("--- Country Info Result for: {} ---", country_code);
-    std::println("Official Name: {}", result.address_english);
-    std::println("Common Name:   {}", result.address_local);
-    std::println("Country Code:  {}", result.country_code);
-    
-    std::println("\nAttributes:");
+    std::cout << "--- Country Info Result for: " << country_code << " ---\n";
+    std::cout << "Official Name: " << result.address_english << '\n';
+    std::cout << "Common Name:   " << result.address_local << '\n';
+    std::cout << "Country Code:  " << result.country_code << '\n';
+
+    std::cout << "\nAttributes:\n";
     for (const auto &[key, val] : result.attributes) {
-      std::println("  {:<15}: {}", key, val);
+      std::cout << "  " << std::left << std::setw(15) << key << ": " << val
+                << '\n';
     }
 
   } catch (const std::exception &e) {

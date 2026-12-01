@@ -6,6 +6,6 @@ includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 Name: @PROJECT_NAME@
 Description: C++ Reverse Geocoding Library
 Version: @PROJECT_VERSION@
-Requires: libcurl
+Requires: @REGEOCODE_PC_REQUIRES@
 Libs: -L${libdir} -lregeocode
 Cflags: -I${includedir}

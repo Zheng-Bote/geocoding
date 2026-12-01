@@ -25,9 +25,9 @@ pkg-config is the standard on Linux systems for querying compiler and linker fla
 If you want to test a small main.cpp quickly without setting up CMake:
 
 ```bash
-g++ -std=c++23 main.cpp -o my_app \
-    $(pkg-config --cflags --libs libcurl) \
-    -lregeocode
+# regeocode.pc already pulls in libcurl and nlohmann_json as transitive
+# requirements, so a single pkg-config call is enough.
+g++ -std=c++23 main.cpp -o my_app $(pkg-config --cflags --libs regeocode)
 ```
 
 ### B. Integration into a classic Makefile
@@ -36,13 +36,10 @@ If you have a project that still uses Make instead of CMake:
 
 ```makefile
 CXX      = g++
-CXXFLAGS = -std=c++23 -Wall -Wextra -O2
-# Includes for regeocode (if under /usr/local/include)
-INCLUDES = -I/usr/local/include
-
-# Link libraries: regeocode + curl
-# We use pkg-config here for curl to be safe
-LIBS     = -L/usr/local/lib -lregeocode $(shell pkg-config --libs libcurl)
+CXXFLAGS = -std=c++23 -Wall -Wextra -O2 $(shell pkg-config --cflags regeocode)
+# Link libraries: regeocode plus its transitive dependencies (libcurl,
+# nlohmann_json) as declared in regeocode.pc
+LIBS     = $(shell pkg-config --libs regeocode)
 
 TARGET   = my_app
 SRC      = main.cpp
@@ -50,7 +47,7 @@ SRC      = main.cpp
 all: $(TARGET)
 
 $(TARGET): $(SRC)
-	$(CXX) $(CXXFLAGS) $(INCLUDES) -o $(TARGET) $(SRC) $(LIBS)
+	$(CXX) $(CXXFLAGS) -o $(TARGET) $(SRC) $(LIBS)
 
 clean:
 	rm -f $(TARGET)

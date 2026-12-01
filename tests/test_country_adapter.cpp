@@ -19,7 +19,6 @@
 #include "regeocode/adapter_country.hpp"
 #include <cassert>
 #include <iostream>
-#include <print>
 
 /**
  * @brief Main function for the country adapter test.
@@ -41,7 +40,7 @@ int main() {
     assert(cn["flag"] == "🇨🇳");
     assert(cn["flag_url"] ==
            "https://github.com/lipis/flag-icons/blob/main/flags/4x3/cn.svg");
-    std::println("Test CN: OK");
+    std::cout << "Test CN: OK\n";
 
     // Test Germany
     auto de = adapter.get_country("DE");
@@ -49,14 +48,14 @@ int main() {
     assert(de["capital"] == "Berlin");
     assert(de["flag_url"] ==
            "https://github.com/lipis/flag-icons/blob/main/flags/4x3/de.svg");
-    std::println("Test DE: OK");
+    std::cout << "Test DE: OK\n";
 
     // Test non-existent
     auto xx = adapter.get_country("XX");
     assert(xx.empty());
-    std::println("Test XX: OK (Empty)");
+    std::cout << "Test XX: OK (Empty)\n";
 
-    std::println("All CountryAdapter tests passed!");
+    std::cout << "All CountryAdapter tests passed!\n";
   } catch (const std::exception &e) {
     std::cerr << "Test failed with exception: " << e.what() << std::endl;
     return 1;

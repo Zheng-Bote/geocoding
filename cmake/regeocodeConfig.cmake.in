@@ -1,5 +1,25 @@
 @PACKAGE_INIT@
 
+include(CMakeFindDependencyMacro)
+
+# Both dependencies are part of the public interface of regeocode:
+# CURL::libcurl and nlohmann_json::nlohmann_json are linked PUBLIC, because the
+# installed headers (re_geocode_core.hpp, api_adapter.hpp, adapter_*.hpp)
+# include <nlohmann/json.hpp>. Without these calls a downstream
+# find_package(regeocode CONFIG) would fail on the imported target references.
+#
+# The package prefix is searched first so a dependency that was built together
+# with regeocode (FetchContent + JSON_Install) is resolved from this install
+# tree instead of an unrelated system copy.
+set(_regeocode_saved_prefix_path "${CMAKE_PREFIX_PATH}")
+list(INSERT CMAKE_PREFIX_PATH 0 "${PACKAGE_PREFIX_DIR}")
+
+find_dependency(CURL)
+find_dependency(nlohmann_json)
+
+set(CMAKE_PREFIX_PATH "${_regeocode_saved_prefix_path}")
+unset(_regeocode_saved_prefix_path)
+
 include("${CMAKE_CURRENT_LIST_DIR}/regeocodeTargets.cmake")
 
 check_required_components(regeocode)

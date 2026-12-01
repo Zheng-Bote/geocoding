@@ -32,7 +32,7 @@
 
 #include <algorithm>
 #include <cctype>
-#include <execution>
+#include <ctime>
 #include <filesystem>
 #include <future>
 #include <iostream>
@@ -44,6 +44,19 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include <atomic>
+#include <thread>
+
+// std::execution::par needs a PSTL backend. Apple's libc++ does not ship one
+// (its <execution> header only declares the policies behind the experimental
+// PSTL switch), so the include is optional and parallel_for_each() falls back
+// to std::thread.
+#if defined(__has_include)
+#if __has_include(<execution>)
+#include <execution>
+#endif
+#endif
 
 #include <exiv2/exiv2.hpp>
 #include <nlohmann/json.hpp>
@@ -273,9 +286,17 @@ static std::string get_image_timestamp(const fs::path &file_path,
   auto sctp = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
       ftime - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
   std::time_t tt = std::chrono::system_clock::to_time_t(sctp);
-  std::tm *gmt = std::gmtime(&tt);
+  // gmtime_r/gmtime_s instead of std::gmtime: the latter returns a pointer to
+  // shared static storage, which races now that files are processed in
+  // parallel.
+  std::tm gmt_buf{};
+#if defined(_WIN32)
+  gmtime_s(&gmt_buf, &tt);
+#else
+  gmtime_r(&tt, &gmt_buf);
+#endif
   char buf[32];
-  std::strftime(buf, sizeof(buf), "%Y-%m-%d_%H%M%S", gmt);
+  std::strftime(buf, sizeof(buf), "%Y-%m-%d_%H%M%S", &gmt_buf);
   return std::string(buf);
 }
 
@@ -511,6 +532,46 @@ process_image_file(const fs::path &file_path,
 }
 
 /* ---------------------------
+   Parallelitaet (portabel)
+   --------------------------- */
+
+/**
+ * @brief Runs func over every element of range, in parallel where available.
+ *
+ * Uses std::for_each(std::execution::par, ...) when the standard library
+ * provides a PSTL backend (libstdc++), otherwise spreads the work over
+ * std::thread. The fallback keeps the CLI parallel on macOS instead of
+ * silently degrading to a serial loop.
+ */
+template <typename Range, typename Func>
+static void parallel_for_each(Range &range, Func func) {
+#if defined(__cpp_lib_execution) && defined(__cpp_lib_parallel_algorithm)
+  std::for_each(std::execution::par, range.begin(), range.end(), func);
+#else
+  const size_t count = range.size();
+  if (count == 0)
+    return;
+
+  const unsigned hw = std::thread::hardware_concurrency();
+  const size_t workers = std::min<size_t>(count, hw == 0 ? 4u : hw);
+
+  std::atomic<size_t> next{0};
+  auto worker = [&]() {
+    for (size_t i = next.fetch_add(1); i < count; i = next.fetch_add(1))
+      func(range[i]);
+  };
+
+  std::vector<std::thread> threads;
+  threads.reserve(workers > 0 ? workers - 1 : 0);
+  for (size_t w = 1; w < workers; ++w)
+    threads.emplace_back(worker);
+  worker(); // the calling thread participates as well
+  for (auto &t : threads)
+    t.join();
+#endif
+}
+
+/* ---------------------------
    Ordnerverarbeitung (parallel)
    --------------------------- */
 
@@ -540,12 +601,10 @@ static void process_folder(const fs::path &folder, bool recursive,
   }
 
   // Parallel processing: each file processed independently
-  std::for_each(std::execution::par, files.begin(), files.end(),
-                [&](const fs::path &p) {
-                  process_image_file(p, geocoder,
-                                     priority_list, lang_override,
-                                     copyright_opt, rename_mode);
-                });
+  parallel_for_each(files, [&](const fs::path &p) {
+    process_image_file(p, geocoder, priority_list, lang_override,
+                       copyright_opt, rename_mode);
+  });
 }
 
 /* ---------------------------
